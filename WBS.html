@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>WBS</title>
+<style>
+  html,body{margin:0;padding:0;height:100%;background:#fff;color:#000;
+    font-family: Arial, Helvetica, sans-serif;}
+  .stage{
+    width:100vw; height:100vh;
+    display:flex; align-items:center; justify-content:center;
+  }
+  svg.wbs{ display:block; width:100%; height:100%; }
+  text{ font-family: Arial, Helvetica, sans-serif; fill:#000; }
+</style>
+</head>
+<body>
+<div class="stage">
+  <svg class="wbs" id="wbs" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet"></svg>
+</div>
+
+<script>
+/* ---------- WBS data (4 levels) ---------- */
+const ROOT = { label:"GoNative E-Commerce Platform" };
+
+const TREE = [
+  { num:"1.1", label:"Project Management", children:[
+    { num:"1.1.1", label:"Initiation", leaves:[
+      {num:"1.1.1.1", label:"Develop Project Charter"},
+      {num:"1.1.1.2", label:"Identify Stakeholders"},
+    ]},
+    { num:"1.1.2", label:"Planning", leaves:[
+      {num:"1.1.2.1", label:"Develop Project Plan"},
+      {num:"1.1.2.2", label:"Define WBS & Work Packages"},
+    ]},
+    { num:"1.1.3", label:"Monitoring & Control", leaves:[
+      {num:"1.1.3.1", label:"Progress Reporting"},
+      {num:"1.1.3.2", label:"Change Request Management"},
+    ]},
+  ]},
+  { num:"1.2", label:"Requirements & Design", children:[
+    { num:"1.2.1", label:"Requirements Gathering", leaves:[
+      {num:"1.2.1.1", label:"Stakeholder Interviews"},
+      {num:"1.2.1.2", label:"Requirements Spec"},
+    ]},
+    { num:"1.2.2", label:"UI / UX Design", leaves:[
+      {num:"1.2.2.1", label:"Wireframes & Mockups"},
+      {num:"1.2.2.2", label:"Visual Design & Style Guide"},
+    ]},
+    { num:"1.2.3", label:"Technical Architecture", leaves:[
+      {num:"1.2.3.1", label:"System Architecture Document"},
+      {num:"1.2.3.2", label:"DB Schema & API Design"},
+    ]},
+  ]},
+  { num:"1.3", label:"Development", children:[
+    { num:"1.3.1", label:"Frontend", leaves:[
+      {num:"1.3.1.1", label:"Product Catalogue & Homepage"},
+      {num:"1.3.1.2", label:"Cart & Checkout"},
+    ]},
+    { num:"1.3.2", label:"Backend", leaves:[
+      {num:"1.3.2.1", label:"Order Management System"},
+      {num:"1.3.2.2", label:"Payment Integration"},
+    ]},
+    { num:"1.3.3", label:"Integrations", leaves:[
+      {num:"1.3.3.1", label:"SEO & Social Media"},
+      {num:"1.3.3.2", label:"SEO & Google Analytics"},
+    ]},
+  ]},
+  { num:"1.4", label:"Testing", children:[
+    { num:"1.4.1", label:"Unit Testing", leaves:[
+      {num:"1.4.1.1", label:"Frontend Unit Tests"},
+      {num:"1.4.1.2", label:"Backend Unit Tests"},
+    ]},
+    { num:"1.4.2", label:"System Testing", leaves:[
+      {num:"1.4.2.1", label:"Functional & Regression Testing"},
+      {num:"1.4.2.2", label:"Performance & Security Testing"},
+    ]},
+    { num:"1.4.3", label:"UAT", leaves:[
+      {num:"1.4.3.1", label:"UAT Planning & Test Cases"},
+      {num:"1.4.3.2", label:"UAT Execution & Sign-Off"},
+    ]},
+  ]},
+  { num:"1.5", label:"Deployment", children:[
+    { num:"1.5.1", label:"Infrastructure", leaves:[
+      {num:"1.5.1.1", label:"Server Provisioning"},
+      {num:"1.5.1.2", label:"SSL & Security Configuration"},
+    ]},
+    { num:"1.5.2", label:"Go-Live & Closure", leaves:[
+      {num:"1.5.2.1", label:"Data Migration & Content Upload"},
+      {num:"1.5.2.2", label:"Production Launch & Handover"},
+    ]},
+    { num:"1.5.3", label:"Post-Deploy Support", leaves:[
+      {num:"1.5.3.1", label:"Post-Launch Monitoring"},
+      {num:"1.5.3.2", label:"Bug Fixing, Training & Docs"},
+    ]},
+  ]},
+];
+
+/* ---------- Layout (level 4 stacked vertically under level 3) ---------- */
+const COL_W = 150;      // box width
+const COL_GAP = 18;     // gap between L3 columns
+const BOX_H = 50;       // box height
+const V_GAP = 22;       // vertical gap between stacked L4 boxes
+const ROW_GAP = 44;     // vertical gap between L1->L2, L2->L3, L3->L4
+
+const PAD = 30;
+
+/* Compute column x-positions: every L3 group is one "column" */
+let colCursor = PAD;
+const phases = [];
+TREE.forEach((phase, pi)=>{
+  const groups = [];
+  phase.children.forEach((g, gi)=>{
+    const x = colCursor;
+    colCursor += COL_W + COL_GAP;
+    const cx = x + COL_W/2;
+    const leaves = g.leaves.map(lf => ({...lf, cx}));
+    groups.push({ ...g, x, cx, leaves });
+  });
+  const phaseCx = (groups[0].cx + groups[groups.length-1].cx)/2;
+  phases.push({ ...phase, groups, cx: phaseCx });
+});
+const totalW = colCursor - COL_GAP + PAD;
+const rootCx = (phases[0].cx + phases[phases.length-1].cx)/2;
+
+/* Y positions */
+const Y_L1 = PAD;
+const Y_L2 = Y_L1 + BOX_H + ROW_GAP;
+const Y_L3 = Y_L2 + BOX_H + ROW_GAP;
+const Y_L4_START = Y_L3 + BOX_H + ROW_GAP;
+const MAX_LEAVES = Math.max(...phases.flatMap(p=>p.groups.map(g=>g.leaves.length)));
+const Y_L4_END = Y_L4_START + MAX_LEAVES*BOX_H + (MAX_LEAVES-1)*V_GAP;
+
+const totalH = Y_L4_END + 20;
+
+/* ---------- Render ---------- */
+const NS = "http://www.w3.org/2000/svg";
+const svg = document.getElementById("wbs");
+svg.setAttribute("viewBox", `0 0 ${totalW} ${totalH}`);
+
+function el(name, attrs={}, parent=svg){
+  const n = document.createElementNS(NS, name);
+  for(const k in attrs) n.setAttribute(k, attrs[k]);
+  parent.appendChild(n);
+  return n;
+}
+
+function wrap(text, maxChars){
+  const words = text.split(" ");
+  const lines = []; let cur = "";
+  for(const w of words){
+    if((cur+" "+w).trim().length > maxChars){
+      if(cur) lines.push(cur);
+      cur = w;
+    } else { cur = (cur ? cur+" " : "") + w; }
+  }
+  if(cur) lines.push(cur);
+  return lines;
+}
+
+function box(cx, y, w, h, text, fontSize=11){
+  const x = cx - w/2;
+  el("rect", {x, y, width:w, height:h, fill:"#fff", stroke:"#000","stroke-width":1});
+  const lines = wrap(text, 22);
+  const lh = fontSize + 3;
+  const totalTextH = lines.length * lh;
+  const startY = y + h/2 - totalTextH/2 + fontSize - 1;
+  lines.forEach((ln, i)=>{
+    const t = el("text", {x:cx, y: startY + i*lh, "text-anchor":"middle", "font-size":fontSize});
+    t.textContent = ln;
+  });
+}
+
+function vline(x, y1, y2){
+  el("line",{x1:x,y1,x2:x,y2,stroke:"#000","stroke-width":1});
+}
+function hline(x1, x2, y){
+  el("line",{x1,y1:y,x2,y2:y,stroke:"#000","stroke-width":1});
+}
+
+/* Connector: parent bottom -> children tops via horizontal bus midway */
+function connect(parentCx, parentBottom, childrenCx, childrenTop){
+  const midY = (parentBottom + childrenTop)/2;
+  vline(parentCx, parentBottom, midY);
+  if(childrenCx.length > 1){
+    hline(Math.min(...childrenCx), Math.max(...childrenCx), midY);
+  }
+  childrenCx.forEach(cx => vline(cx, midY, childrenTop));
+}
+
+/* Root */
+box(rootCx, Y_L1, 200, BOX_H, ROOT.label, 12);
+
+/* Root -> phases */
+connect(rootCx, Y_L1+BOX_H, phases.map(p=>p.cx), Y_L2);
+
+/* Phases */
+phases.forEach(p=>{
+  box(p.cx, Y_L2, COL_W+10, BOX_H, p.num+" "+p.label, 11);
+  /* Phase -> its L3 groups */
+  connect(p.cx, Y_L2+BOX_H, p.groups.map(g=>g.cx), Y_L3);
+  p.groups.forEach(g=>{
+    box(g.cx, Y_L3, COL_W, BOX_H, g.num+" "+g.label, 10.5);
+    /* L3 -> first leaf (vertical chain) */
+    vline(g.cx, Y_L3+BOX_H, Y_L4_START);
+    /* Stack leaves vertically; connect with short vertical line between siblings */
+    g.leaves.forEach((lf, i)=>{
+      const y = Y_L4_START + i*(BOX_H + V_GAP);
+      box(g.cx, y, COL_W, BOX_H, lf.num+" "+lf.label, 10.5);
+      if(i < g.leaves.length-1){
+        vline(g.cx, y+BOX_H, y+BOX_H+V_GAP);
+      }
+    });
+  });
+});
+
+/* Caption removed per request */
+</script>
+</body>
+</html>
